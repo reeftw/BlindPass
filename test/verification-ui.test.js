@@ -33,7 +33,7 @@ test('Wallet request shows phone scanning only when no verified ID is saved', ()
 
 test('returns signed verifier tokens instead of untrusted status flags', () => {
     assert.equal(getReturnActionLabel('Discord'), 'Return to Discord');
-    assert.equal(getReturnActionLabel(''), 'Return to Verifier');
+    assert.equal(getReturnActionLabel(''), 'Return to the website');
 
     const returnUrl = buildVerificationReturnUrl(
         'https://discord.com/verify?source=blindpass',

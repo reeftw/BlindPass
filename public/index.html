@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
-    <title>BlindPass - Zero-Knowledge Age Verification</title>
+    <title>BlindPass – Private Age Verification</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -1075,7 +1075,7 @@
                     <button id="profileAvatarBtn" class="profile-avatar-button" type="button" aria-label="Profile" aria-haspopup="dialog" aria-expanded="false" aria-controls="profilePopover">
                         <span aria-hidden="true">B</span>
                     </button>
-                    <div id="profilePopover" class="profile-popover hidden" role="dialog" aria-label="Profile and Wallet">
+                    <div id="profilePopover" class="profile-popover hidden" role="dialog" aria-label="Your profile and Wallet">
                         <h2>Profile</h2>
                         <p id="profileProvider" class="profile-provider"></p>
                         <p id="profileAccountId" class="profile-account-id"></p>
@@ -1083,8 +1083,8 @@
                         <p id="profileWalletDetails" class="wallet-details"></p>
                         <p id="profileFeedback" class="wallet-details" role="status" aria-live="polite"></p>
                         <div class="profile-actions">
-                            <button id="profileScanBtn" class="profile-action" type="button">Scan / Refresh ID</button>
-                            <button id="profilePasskeyBtn" class="profile-action hidden" type="button">Save a Passkey</button>
+                            <button id="profileScanBtn" class="profile-action" type="button">Scan my ID again</button>
+                            <button id="profilePasskeyBtn" class="profile-action hidden" type="button">Save a passkey</button>
                             <button id="profileSignOutBtn" class="profile-action" type="button">Sign Out</button>
                         </div>
                     </div>
@@ -1096,7 +1096,7 @@
             <section class="intro" aria-labelledby="pageTitle">
                 <p class="eyebrow">Age verification, with less data</p>
                 <h1 id="pageTitle">Prove you're 18+.<br /><span class="headline-accent">Keep your ID private.</span></h1>
-                <p class="intro-copy">A simple way to confirm your age. Your ID is processed in your browser, and only the verification result is shared.</p>
+                <p class="intro-copy">A simple way to confirm your age. Your ID is checked on your own device, and websites only find out whether you are 18 or over.</p>
 
                 <div class="privacy-note">
                     <span class="privacy-icon" aria-hidden="true">
@@ -1106,15 +1106,15 @@
                         </svg>
                     </span>
                     <span>
-                        <strong>Your document stays on your device</strong>
-                        <span>The image, MRZ, and personal details stay on this device. BlindPass stores only an age-verification badge and public passkey data.</span>
+                        <strong>Your ID never leaves your device</strong>
+                        <span>Your ID photo and personal details stay on your phone. BlindPass only saves whether you passed the age check.</span>
                     </span>
                 </div>
 
                 <ol class="steps" aria-label="Verification steps">
-                    <li><span class="step-number">1</span> Sign in with Google, Microsoft, or a passkey</li>
-                    <li><span class="step-number">2</span> Create your private Age-Verification Wallet</li>
-                    <li><span class="step-number">3</span> Approve eligible requests with a passkey</li>
+                    <li><span class="step-number">1</span> Sign in with Google, Microsoft or a passkey</li>
+                    <li><span class="step-number">2</span> Scan your ID once to save your age check</li>
+                    <li><span class="step-number">3</span> Confirm your age on websites with your face, fingerprint or phone PIN</li>
                 </ol>
             </section>
 
@@ -1125,8 +1125,8 @@
                         <span class="secure-label"><span class="secure-dot"></span>Account sign-in</span>
                     </div>
                     <h2>Continue with your account</h2>
-                    <p class="card-copy">Sign in to use your saved Wallet or continue with a phone ID scan.</p>
-                    <p id="sessionBanner" class="session-banner" role="status" aria-live="polite">Loading session...</p>
+                    <p class="card-copy">Sign in to use your saved age check, or scan your ID with your phone.</p>
+                    <p id="sessionBanner" class="session-banner" role="status" aria-live="polite">Getting things ready...</p>
 
                     <div class="provider-list">
                         <a id="googleLoginLink" class="btn" href="/auth/google">
@@ -1137,9 +1137,9 @@
                             <span class="provider-mark microsoft-mark" aria-hidden="true">M</span>
                             Continue with Microsoft
                         </a>
-                        <button type="button" id="passkeyLoginBtn" class="btn">Sign in with Passkey</button>
+                        <button type="button" id="passkeyLoginBtn" class="btn">Sign in with a passkey</button>
                     </div>
-                    <p class="card-footnote">OAuth identifiers are hashed before storage. BlindPass does not store your email or raw document details.</p>
+                    <p class="card-footnote">A passkey lets you sign in with your face, fingerprint or phone PIN, with no password needed. BlindPass never stores your email address or ID details.</p>
                 </div>
 
                 <div id="accountCard" class="card hidden">
@@ -1147,11 +1147,14 @@
                         <span class="step-label">BlindPass account</span>
                         <span class="secure-label"><span class="secure-dot"></span>Private Wallet</span>
                     </div>
-                    <h2>BlindPass Wallet</h2>
+                    <h2>Your BlindPass Wallet</h2>
                     <p id="accountIdentity" class="account-note"></p>
-                    <p id="accountWalletBadge" class="wallet-badge" role="status" aria-live="polite">Loading Wallet...</p>
+                    <p id="accountWalletBadge" class="wallet-badge" role="status" aria-live="polite">Loading your Wallet...</p>
                     <p id="accountWalletDetails" class="wallet-details"></p>
-                    <p class="wallet-request-note">Your age badge is private. Manage your Wallet, refresh your ID, or sign out from the Profile menu.</p>
+                    <div class="wallet-request-actions">
+                        <button id="accountScanBtn" class="btn btn-primary hidden" type="button">Scan my ID</button>
+                    </div>
+                    <p class="wallet-request-note">Your Wallet remembers your age check, so you don't need to scan your ID every time. Only you can see it. To scan a different ID or sign out, tap your profile picture at the top.</p>
                 </div>
 
                 <div id="walletRequestCard" class="card hidden">
@@ -1159,15 +1162,15 @@
                         <span class="step-label">Private age verification</span>
                         <span class="secure-label"><span class="secure-dot"></span>Wallet request</span>
                     </div>
-                    <p class="wallet-request-kicker">Requested by <span id="requestVerifierName">Verifier</span></p>
-                    <h2>Use Your BlindPass Wallet</h2>
-                    <p class="privacy-copy">Confirm your age with your saved Wallet and Passkey. BlindPass shares only the verification result with the requesting site—never your name, birth date, document number, or ID image.</p>
+                    <p class="wallet-request-kicker">Requested by <span id="requestVerifierName">this website</span></p>
+                    <h2>Confirm your age</h2>
+                    <p class="privacy-copy">Use your saved age check and your passkey. The website only finds out whether you are 18 or over. It never sees your name, birth date, ID number or ID photo.</p>
                     <p id="requestWalletBadge" class="wallet-badge" role="status" aria-live="polite"></p>
                     <p id="requestWalletDetails" class="wallet-details"></p>
                     <p id="walletVerifyHint" class="wallet-request-note"></p>
                     <div class="wallet-request-actions">
-                        <button id="walletVerifyBtn" class="btn btn-primary" type="button">Verify with BlindPass Wallet</button>
-                        <button id="walletScanPhoneBtn" class="btn btn-secondary" type="button">Verify ID with your phone</button>
+                        <button id="walletVerifyBtn" class="btn btn-primary" type="button">Confirm my age</button>
+                        <button id="walletScanPhoneBtn" class="btn btn-secondary" type="button">Scan my ID with my phone</button>
                         <button id="walletCancelBtn" class="btn btn-secondary" type="button">Cancel and return</button>
                     </div>
                 </div>
@@ -1175,49 +1178,49 @@
                 <div id="verifyCard" class="card hidden">
                     <div class="card-heading">
                         <span class="step-label">Age verification</span>
-                        <span class="secure-label"><span class="secure-dot"></span>Phone ID scan</span>
+                        <span class="secure-label"><span class="secure-dot"></span>Use your phone</span>
                     </div>
                     <h2>Scan your ID with your phone</h2>
                     <p id="loggedInUser" class="account-note"></p>
-                    <p class="privacy-copy">Scan this one-time code with your phone to scan your ID. Your image and MRZ stay on the phone; this page updates automatically when verification completes.</p>
+                    <p class="privacy-copy">Point your phone's camera at this QR code, then scan your ID on your phone. Your ID photo stays on your phone, and this page will update by itself when you're done.</p>
 
                     <div id="qrLayout" class="qr-layout">
                         <div class="qr-frame">
                             <img id="phoneQrCode" class="qr-code" alt="QR code to continue verification on your phone" referrerpolicy="no-referrer" />
                         </div>
-                        <p id="desktopStatus" class="phone-status" role="status" aria-live="polite">Preparing a secure phone link...</p>
+                        <p id="desktopStatus" class="phone-status" role="status" aria-live="polite">Creating your QR code...</p>
                         <button type="button" id="cancelVerificationBtn" class="btn btn-secondary hidden">Cancel and return</button>
                     </div>
-                    <p id="qrExpiry" class="qr-expiry">This one-time link expires after 20 minutes.</p>
+                    <p id="qrExpiry" class="qr-expiry">This QR code can only be used once and stops working after 20 minutes.</p>
                     <p id="qrUnavailable" class="status hidden" role="status"></p>
                     <div id="desktopDone" class="status desktop-done hidden" role="status" aria-live="polite">
                         <p id="desktopResult" class="verification-result"></p>
-                        <a id="desktopReturnBtn" class="btn btn-primary desktop-return-button" href="/verifier.html">Return to verifier</a>
+                        <a id="desktopReturnBtn" class="btn btn-primary desktop-return-button" href="/verifier.html">Return to the website</a>
                     </div>
                 </div>
 
                 <div id="phoneCard" class="card hidden">
                     <div class="card-heading">
-                        <span class="step-label">Phone verification</span>
-                        <span class="secure-label"><span class="secure-dot"></span>Processed on this device</span>
+                        <span class="step-label">Scan your ID</span>
+                        <span class="secure-label"><span class="secure-dot"></span>Stays on this phone</span>
                     </div>
-                    <h2>Verify you're 18 or older</h2>
+                    <h2>Show you're 18 or over</h2>
                     <p id="phoneAccount" class="account-note"></p>
-                    <p class="privacy-copy">Your image, MRZ, name, document number, and birth date stay on this phone. Only the verified result and a single-use token are sent to BlindPass.</p>
+                    <p class="privacy-copy">Your ID photo, name, birth date and ID number stay on this phone. BlindPass is only told whether you are 18 or over.</p>
 
-                    <div id="status" class="status" role="status" aria-live="polite">Open the camera to begin.</div>
+                    <div id="status" class="status" role="status" aria-live="polite">Tap Open camera to begin.</div>
                     <div id="phoneControls" class="hidden">
                         <div id="documentScanControls">
                         <div class="document-options">
-                            <label for="documentCountry">Issuing country
+                            <label for="documentCountry">Country that issued your ID
                                 <select id="documentCountry" autocomplete="country-name" required>
-                                    <option value="">Select issuing country</option>
+                                    <option value="">Choose a country</option>
                                 </select>
                             </label>
-                            <label for="documentType">Document type
+                            <label for="documentType">Type of ID
                                 <select id="documentType" required>
-                                    <option value="passport">Passport (TD3 or TD2)</option>
-                                    <option value="id-card">ID Card (TD1)</option>
+                                    <option value="passport">Passport</option>
+                                    <option value="id-card">ID card</option>
                                 </select>
                             </label>
                         </div>
@@ -1225,7 +1228,7 @@
                             <video id="cameraVideo" class="camera-preview hidden" autoplay playsinline muted></video>
                             <button type="button" id="closeCamBtn" class="btn close-camera-button">Close camera</button>
                             <div class="viewfinder-guide" aria-hidden="true"></div>
-                            <p id="viewfinderHint" class="viewfinder-hint">Keep the passport page flat and well-lit, with both MRZ lines in frame.</p>
+                            <p id="viewfinderHint" class="viewfinder-hint">Lay your passport's photo page flat in good light. Fit the two lines of &lt;&lt;&lt; characters at the bottom inside the box.</p>
                         </div>
                         <button type="button" id="snapPhotoBtn" class="btn capture-button hidden" aria-label="Take photo"></button>
                         <canvas id="photoCanvas" class="hidden"></canvas>
@@ -1236,21 +1239,21 @@
                             <button type="button" id="openCamBtn" class="btn btn-secondary">Open camera</button>
                         </div>
 
-                        <button type="button" id="verifyBtn" class="btn btn-primary verify-button hidden">Verify ID</button>
-                        <button type="button" id="confirmPasskeyBtn" class="btn btn-primary verify-button hidden">Complete verification</button>
+                        <button type="button" id="verifyBtn" class="btn btn-primary verify-button hidden">Check my ID</button>
+                        <button type="button" id="confirmPasskeyBtn" class="btn btn-primary verify-button hidden">Finish</button>
                         </div>
                     </div>
                     <section id="mrzDebugPanel" class="mrz-debug hidden" aria-labelledby="mrzDebugTitle">
                         <div class="mrz-debug-heading">
-                            <h3 id="mrzDebugTitle">Temporary OCR debug output</h3>
+                            <h3 id="mrzDebugTitle">Developer test output</h3>
                             <button type="button" id="clearMrzDebugBtn" class="btn btn-secondary">Clear</button>
                         </div>
-                        <p class="mrz-debug-warning">Debug mode only. OCR may include personal ID details. This text stays on this phone; don’t share or screenshot it. Retry or refresh to clear it.</p>
+                        <p class="mrz-debug-warning">For testing only. This text may include details from your ID. It stays on this phone, so don’t share it or take a screenshot. Retake the photo or refresh the page to clear it.</p>
                         <pre id="mrzDebugOutput" class="mrz-debug-output" aria-live="polite"></pre>
                     </section>
                     <div id="phoneDone" class="status phone-done hidden" role="status" aria-live="polite">
-                        <h2 id="phoneDoneTitle">ID Verified (18+)</h2>
-                        <p id="phoneResult" class="verification-result">Your age verification is complete. You can now return to your PC.</p>
+                        <h2 id="phoneDoneTitle">You're verified as 18 or over</h2>
+                        <p id="phoneResult" class="verification-result">All done. You can go back to your computer now.</p>
                     </div>
                 </div>
 
@@ -1258,10 +1261,10 @@
                     <section id="passkeyModal" class="passkey-modal" role="dialog" aria-modal="true" aria-labelledby="passkeyModalTitle" aria-describedby="passkeyModalCopy">
                         <button id="passkeyModalCloseBtn" class="modal-close" type="button" aria-label="Close passkey prompt">×</button>
                         <p class="step-label">One-time setup</p>
-                        <h2 id="passkeyModalTitle">Save a Passkey now?</h2>
-                        <p id="passkeyModalCopy">Use Face ID, fingerprint, or your device PIN for faster sign-in and secure age verification.</p>
+                        <h2 id="passkeyModalTitle">Save a passkey for next time?</h2>
+                        <p id="passkeyModalCopy">A passkey lets you sign in and confirm your age with your face, fingerprint or phone PIN, with no password to remember.</p>
                         <div class="passkey-modal-actions">
-                            <button id="passkeyModalSaveBtn" class="btn btn-primary" type="button">Save a Passkey</button>
+                            <button id="passkeyModalSaveBtn" class="btn btn-primary" type="button">Save passkey</button>
                             <button id="passkeyModalNotNowBtn" class="btn btn-secondary" type="button">Not now</button>
                         </div>
                     </section>
@@ -1269,7 +1272,7 @@
             </section>
         </main>
 
-        <footer>Your document image, MRZ, name, document number, and birth date stay on your device. BlindPass stores only a non-PII age badge, an opaque OAuth subject hash, a one-time token hash, and public passkey credential data.</footer>
+        <footer>Your ID photo and personal details never leave your device. BlindPass only keeps a record that you passed the age check. It never stores your name, birth date or ID number.</footer>
     </div>
 
     <script type="module" src="/app.js"></script>

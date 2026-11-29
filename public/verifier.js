@@ -15,12 +15,12 @@ function setResult(isAdult) {
     const message = document.createElement('span');
     message.className = isAdult ? 'ok' : 'no';
     message.textContent = isAdult
-        ? 'Verified (18+: true)'
-        : 'Not 18+ (18+: false)';
-    statusEl.append('Status: ', message);
+        ? 'Age confirmed: 18 or over.'
+        : 'This person is under 18.';
+    statusEl.append(message);
 }
 
-startUrl.searchParams.set('verifier', 'Discord');
+startUrl.searchParams.set('verifier', 'Demo Forum');
 startUrl.searchParams.set(
     'return_url',
     `${window.location.origin}${window.location.pathname}`
@@ -32,11 +32,11 @@ if (window.location.search) {
 }
 
 if (wasCancelled) {
-    statusEl.textContent = 'Status: Verification cancelled.';
+    statusEl.textContent = 'Age check cancelled.';
 } else if (verifierToken) {
     const expectedState = window.sessionStorage.getItem(STATE_KEY);
     if (!expectedState || returnedState !== expectedState) {
-        statusEl.textContent = 'Status: Verification could not be confirmed.';
+        statusEl.textContent = 'We couldn\'t confirm your age. Please try again.';
     } else {
         window.sessionStorage.removeItem(STATE_KEY);
         fetch('/api/verifier/verify-token', {
@@ -52,7 +52,7 @@ if (wasCancelled) {
             })
             .catch((error) => {
                 console.error('Could not confirm verifier result:', error);
-                statusEl.textContent = 'Status: Verification could not be confirmed.';
+                statusEl.textContent = 'We couldn\'t confirm your age. Please try again.';
             });
     }
 }

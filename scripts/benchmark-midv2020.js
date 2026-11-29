@@ -136,24 +136,31 @@ async function main() {
 
     try {
         for (const [index, image] of images.entries()) {
-            const startedAt = performance.now();
-            const recognition = await worker.recognize(image);
-            let text = recognition.data.text;
-            const analysis = analyzeMrz(text, benchmarkDate);
-            getLikelyConfusions(text, confusionCounts);
-            text = '';
-            recognition.data.text = '';
+            try {
+                const startedAt = performance.now();
+                const recognition = await worker.recognize(image);
+                let text = recognition.data.text;
+                const analysis = analyzeMrz(text, benchmarkDate);
+                getLikelyConfusions(text, confusionCounts);
+                text = '';
+                recognition.data.text = '';
 
-            const latencyMs = performance.now() - startedAt;
-            totalLatencyMs += latencyMs;
-            if (analysis.parsed) parseCount++;
-            if (analysis.sawMrz) mrzCount++;
-            if (analysis.checkDigitsPassed) checkDigitsPassedCount++;
-            process.stdout.write(
-                `image ${String(index + 1).padStart(4, '0')}: `
-                + `parsed=${analysis.parsed} mrz=${analysis.sawMrz} `
-                + `latency=${latencyMs.toFixed(1)}ms\n`
-            );
+                const latencyMs = performance.now() - startedAt;
+                totalLatencyMs += latencyMs;
+                if (analysis.parsed) parseCount++;
+                if (analysis.sawMrz) mrzCount++;
+                if (analysis.checkDigitsPassed) checkDigitsPassedCount++;
+                process.stdout.write(
+                    `image ${String(index + 1).padStart(4, '0')}: `
+                    + `parsed=${analysis.parsed} mrz=${analysis.sawMrz} `
+                    + `latency=${latencyMs.toFixed(1)}ms\n`
+                );
+            } catch (error) {
+                process.stdout.write(
+                    `image ${String(index + 1).padStart(4, '0')}: `
+                    + `parsed=false mrz=false error=${error instanceof Error ? error.message : String(error)}\n`
+                );
+            }
         }
     } finally {
         await worker.terminate();

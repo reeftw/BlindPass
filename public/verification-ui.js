@@ -10,7 +10,7 @@ export function getWalletRequestMode(wallet) {
 
 export function getReturnActionLabel(verifierName) {
     const name = typeof verifierName === 'string' ? verifierName.trim() : '';
-    return `Return to ${name || 'Verifier'}`;
+    return `Return to ${name || 'the website'}`;
 }
 
 export function buildVerificationReturnUrl(

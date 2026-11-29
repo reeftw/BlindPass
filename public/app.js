@@ -61,8 +61,49 @@ async function getTesseract() {
         '/vendor/tesseract/tesseract.min.js',
         () => Boolean(window.Tesseract)
     );
-    if (!window.Tesseract) throw new Error('The local OCR library did not initialize.');
+    if (!window.Tesseract) throw new Error('The ID scanner did not load. Refresh the page and try again.');
     return window.Tesseract;
+}
+
+function friendlyError(error, fallback = 'Something went wrong. Please try again.') {
+    const name = error && typeof error === 'object' ? error.name : '';
+    const message = (error instanceof Error ? error.message : String(error || '')).toLowerCase();
+    if (name === 'NotAllowedError' || name === 'AbortError') {
+        return 'The passkey request was cancelled or timed out. Please try again.';
+    }
+    if (name === 'InvalidStateError' || message.includes('already registered')) {
+        return 'A passkey for this account is already saved on this device.';
+    }
+    if (message.includes('failed to fetch') || message.includes('networkerror') || message.includes('load failed')) {
+        return "We couldn't connect. Check your internet connection and try again.";
+    }
+    if (message.includes('challenge') || message.includes('concurrently')) {
+        return 'That took too long or was interrupted. Please try again.';
+    }
+    if (message.includes('another account')) {
+        return 'This request belongs to a different account. Sign in with the account you started with.';
+    }
+    if (message.includes('not recognized')) {
+        return "We didn't recognise that passkey. Try another one, or sign in with Google or Microsoft.";
+    }
+    if (message.includes('not eligible') || message.includes('no longer eligible')) {
+        return 'Your saved age check has expired. Scan your ID again to renew it.';
+    }
+    if (message.includes('sign in')) {
+        return 'Please sign in first, then try again.';
+    }
+    if (message.includes('expired') || message.includes('not found')) {
+        return 'This link has expired. Go back to the website you came from and start again.';
+    }
+    return fallback;
+}
+
+function providerLabel(provider) {
+    const value = typeof provider === 'string' ? provider.toLowerCase() : '';
+    if (value === 'google') return 'Google';
+    if (value === 'microsoft') return 'Microsoft';
+    if (value === 'passkey') return 'a passkey';
+    return value ? value.charAt(0).toUpperCase() + value.slice(1) : 'your account';
 }
 
 async function getPasskeyBrowser() {
@@ -136,30 +177,30 @@ async function approveWalletForSession(qrToken) {
 function renderWallet(wallet, badgeElement, detailsElement) {
     if (!badgeElement || !detailsElement) return;
     if (!wallet?.verified) {
-        badgeElement.innerText = 'No verified ID in your BlindPass Wallet yet.';
-        detailsElement.innerText = 'Scan a passport or ID card to create your private age-verification badge.';
+        badgeElement.innerText = 'You haven\'t scanned an ID yet.';
+        detailsElement.innerText = 'Scan your passport or ID card once to save your age check.';
         return;
     }
 
     if (wallet.isAdult && wallet.isCurrent) {
-        badgeElement.innerText = 'Age Verified (18+)';
+        badgeElement.innerText = 'Verified as 18 or over';
     } else if (wallet.isAdult) {
-        badgeElement.innerText = 'Wallet credential expired';
+        badgeElement.innerText = 'Your age check has expired. Scan your ID again to renew it.';
     } else {
-        badgeElement.innerText = 'ID checked; under 18';
+        badgeElement.innerText = 'ID checked: under 18';
     }
-    const documentLabel = wallet.documentType === 'id-card' ? 'ID Card' : 'Passport';
+    const documentLabel = wallet.documentType === 'id-card' ? 'ID card' : 'Passport';
     const expiry = wallet.expiresAt
         ? new Date(wallet.expiresAt).toLocaleDateString()
         : 'not available';
-    detailsElement.innerText = `${documentLabel} · ${wallet.issuingCountry || 'Unknown issuer'} · Expires ${expiry}`;
+    detailsElement.innerText = `${documentLabel} · ${wallet.issuingCountry || 'Unknown country'} · Valid until ${expiry}`;
 }
 
 async function registerPasskeyFromButton(button, messageElement, qrToken = null) {
     if (button) button.disabled = true;
     try {
         await registerPasskey(qrToken);
-        if (messageElement) messageElement.innerText = 'Passkey saved. Use it for sign-in and secure age verification.';
+        if (messageElement) messageElement.innerText = 'Passkey saved. Next time, use it to sign in and confirm your age.';
         accountHasPasskey = true;
         if (currentSession) currentSession.hasPasskey = true;
         document.getElementById('profilePasskeyBtn')?.classList.add('hidden');
@@ -221,7 +262,7 @@ async function confirmPhonePasskey() {
     if (!pendingPhoneOutcome || !statusDiv || !confirmButton) return;
 
     confirmButton.disabled = true;
-    statusDiv.innerText = 'Confirm the ID verification with your passkey...';
+    statusDiv.innerText = 'Confirm with your face, fingerprint or phone PIN...';
     try {
         let challenge;
         try {
@@ -230,14 +271,14 @@ async function confirmPhonePasskey() {
             });
         } catch (error) {
             if (error.code !== 'passkey-not-found') throw error;
-            statusDiv.innerText = 'Save a passkey to finish verifying your ID.';
+            statusDiv.innerText = 'Save a passkey to finish. You\'ll use your face, fingerprint or phone PIN.';
             await registerPasskey(sessionId);
             accountHasPasskey = true;
             if (currentSession) currentSession.hasPasskey = true;
             document.getElementById('profilePasskeyBtn')?.classList.add('hidden');
             closePasskeyModal(false);
-            confirmButton.innerText = 'Complete verification';
-            statusDiv.innerText = 'Passkey saved. Tap Complete verification to finish.';
+            confirmButton.innerText = 'Finish';
+            statusDiv.innerText = 'Passkey saved. Tap Finish to complete your age check.';
             return;
         }
 
@@ -261,8 +302,7 @@ async function confirmPhonePasskey() {
         showPhoneCompletion(result.isAdult);
     } catch (error) {
         console.error('Wallet verification failed:', error);
-        const message = error instanceof Error ? error.message : 'Unexpected processing error.';
-        statusDiv.innerText = `Wallet verification failed: ${message}`;
+        statusDiv.innerText = friendlyError(error, "We couldn't finish your age check. Please try again.");
     } finally {
         confirmButton.disabled = false;
     }
@@ -273,20 +313,18 @@ async function verifyWalletFromRequest() {
     const button = document.getElementById('walletVerifyBtn');
     if (!sessionId || !button) return;
     button.disabled = true;
-    if (status) status.innerText = 'Confirm with your passkey to verify from Wallet.';
+    if (status) status.innerText = 'Confirm with your face, fingerprint or phone PIN...';
     try {
         await approveWalletForSession(sessionId);
         const response = await fetch(`/api/session/${encodeURIComponent(sessionId)}`, {
             cache: 'no-store',
         });
-        if (!response.ok) throw new Error(`Could not load verification status (${response.status}).`);
+        if (!response.ok) throw new Error('Could not load the result.');
         showDesktopCompletion(await response.json());
     } catch (error) {
         console.error('Wallet approval failed:', error);
         if (status) {
-            status.innerText = error instanceof Error
-                ? `Wallet verification failed: ${error.message}`
-                : 'Wallet verification failed. Try again.';
+            status.innerText = friendlyError(error, "We couldn't confirm your age. Please try again.");
         }
     } finally {
         button.disabled = false;
@@ -297,7 +335,7 @@ function initializeMrzDebugPanel() {
     if (!isMrzDebugMode) return;
     document.getElementById('mrzDebugPanel')?.classList.remove('hidden');
     const output = document.getElementById('mrzDebugOutput');
-    if (output) output.textContent = 'OCR output will appear here after you select Verify ID.';
+    if (output) output.textContent = 'Scanned text will appear here after you tap Check my ID.';
 }
 
 function clearMrzDebugOutput() {
@@ -313,10 +351,10 @@ function appendMrzDebugOutput(stage, text) {
 
     panel.classList.remove('hidden');
     const existingText = output.textContent;
-    const prefix = existingText && !existingText.startsWith('OCR output will')
+    const prefix = existingText && !existingText.startsWith('Scanned text will')
         ? `${existingText}\n\n`
         : '';
-    output.textContent = `${prefix}${stage}\n${text || '[No text recognized]'}`;
+    output.textContent = `${prefix}${stage}\n${text || '[No text found]'}`;
 }
 
 function populateDocumentCountries() {
@@ -327,9 +365,7 @@ function populateDocumentCountries() {
     for (const [name, code] of ICAO_COUNTRIES) {
         const option = document.createElement('option');
         option.value = code;
-        if (code === 'DEU') option.innerText = `${name} (DEU or D<<)`;
-        else if (code === 'GBR') option.innerText = `${name} (GBR, GBD, GBN, GBO, GBP, GBS)`;
-        else option.innerText = `${name} (${code})`;
+        option.innerText = name;
         options.appendChild(option);
     }
     countrySelect.appendChild(options);
@@ -344,8 +380,8 @@ function updateDocumentFraming() {
     viewfinder?.classList.toggle('id-card-framing', isIdCard);
     if (hint) {
         hint.innerText = isIdCard
-            ? 'Place the back of the ID card in the outline, with all three MRZ lines visible.'
-            : 'Place the passport page flat and well-lit inside the outline, with both MRZ lines visible.';
+            ? 'Turn your ID card over. Fit the three lines of <<< characters on the back inside the box.'
+            : 'Lay your passport\'s photo page flat in good light. Fit the two lines of <<< characters at the bottom inside the box.';
     }
 }
 
@@ -366,21 +402,20 @@ async function loadAccountDashboard() {
         loginCard?.classList.add('hidden');
         accountCard?.classList.remove('hidden');
         const identity = document.getElementById('accountIdentity');
-        if (identity) identity.innerText = `Signed in with ${result.provider.toUpperCase()}`;
+        if (identity) identity.innerText = `Signed in with ${providerLabel(result.provider)}`;
         renderWallet(
             result.wallet,
             document.getElementById('accountWalletBadge'),
             document.getElementById('accountWalletDetails')
         );
+        updateAccountScanButton(result.wallet);
         updateProfile(result);
         maybeShowPasskeyModal(result.hasPasskey);
         return result;
     } catch (error) {
         console.error('Could not load the BlindPass account:', error);
         if (sessionBanner) {
-            sessionBanner.innerText = error instanceof Error
-                ? `Could not load your account: ${error.message}`
-                : 'Could not load your BlindPass account.';
+            sessionBanner.innerText = friendlyError(error, "We couldn't load your account. Refresh the page to try again.");
         }
         return null;
     }
@@ -398,7 +433,7 @@ function updateProfile(account) {
 
     profileMenu?.classList.remove('hidden');
     if (provider) {
-        provider.innerText = `${account.provider.toUpperCase()} account`;
+        provider.innerText = `Signed in with ${providerLabel(account.provider)}`;
     }
     if (identifier) {
         identifier.innerText = `Account ID · ${account.accountLabel || 'private'}`;
@@ -408,10 +443,21 @@ function updateProfile(account) {
         document.getElementById('profileWalletBadge'),
         document.getElementById('profileWalletDetails')
     );
-    document.getElementById('profileScanBtn')
-        ?.classList.toggle('hidden', Boolean(sessionId && currentSession?.verified));
+    const profileScanBtn = document.getElementById('profileScanBtn');
+    profileScanBtn?.classList.toggle('hidden', Boolean(sessionId && currentSession?.verified));
+    if (profileScanBtn) {
+        profileScanBtn.innerText = account.wallet?.verified ? 'Scan my ID again' : 'Scan my ID';
+    }
     document.getElementById('profilePasskeyBtn')
         ?.classList.toggle('hidden', accountHasPasskey);
+}
+
+function updateAccountScanButton(wallet) {
+    const button = document.getElementById('accountScanBtn');
+    if (!button) return;
+    const hasCurrentCheck = wallet?.verified === true && wallet.isCurrent === true;
+    button.classList.toggle('hidden', hasCurrentCheck);
+    button.innerText = wallet?.verified ? 'Scan my ID again' : 'Scan my ID';
 }
 
 function maybeShowPasskeyModal(hasPasskey) {
@@ -460,7 +506,7 @@ async function startWalletScan() {
     if (status) {
         status.classList.remove('hidden');
         status.classList.add('status-text');
-        status.innerText = 'Select your document type and issuing country, then scan your ID.';
+        status.innerText = 'Choose your type of ID and the country that issued it, then tap Open camera.';
     }
 }
 
@@ -476,7 +522,7 @@ function showPhoneQrForSession() {
     const verifyCard = document.getElementById('verifyCard');
     if (!currentSession?.phoneReady) {
         const status = document.getElementById('walletVerifyHint');
-        if (status) status.innerText = 'Phone ID scanning requires an HTTPS BlindPass link.';
+        if (status) status.innerText = 'Phone scanning isn\'t available on this link. Go back to the website and start again.';
         return;
     }
     walletCard?.classList.add('hidden');
@@ -491,7 +537,7 @@ function showPhoneQrForSession() {
     document.getElementById('cancelVerificationBtn')?.classList.remove('hidden');
     const desktopStatus = document.getElementById('desktopStatus');
     if (desktopStatus) {
-        desktopStatus.innerText = `Scan this one-time code with your phone to verify for ${verifierName || 'Verifier'}.`;
+        desktopStatus.innerText = `Scan this QR code with your phone's camera to confirm your age for ${verifierName || 'this website'}.`;
     }
     startDesktopPolling();
 }
@@ -508,7 +554,7 @@ function showWalletRequest(session) {
     requestCard?.classList.remove('hidden');
 
     const requestedBy = document.getElementById('requestVerifierName');
-    if (requestedBy) requestedBy.innerText = verifierName || 'Verifier';
+    if (requestedBy) requestedBy.innerText = verifierName || 'this website';
     renderWallet(
         wallet,
         document.getElementById('requestWalletBadge'),
@@ -521,7 +567,7 @@ function showWalletRequest(session) {
     const scanButton = document.getElementById('walletScanPhoneBtn');
     const hint = document.getElementById('walletVerifyHint');
     if (verifyButton) {
-        verifyButton.innerText = `Verify ${verifierName || 'Verifier'} with BlindPass Wallet`;
+        verifyButton.innerText = `Confirm my age for ${verifierName || 'this website'}`;
         verifyButton.classList.toggle('hidden', !hasVerifiedWallet);
         verifyButton.disabled = !eligible || !hasPasskey;
     }
@@ -531,13 +577,13 @@ function showWalletRequest(session) {
     }
     if (hint) {
         if (!wallet?.verified) {
-            hint.innerText = 'Your Wallet does not have a verified ID yet. Continue on your phone to scan one.';
+            hint.innerText = 'You haven\'t scanned an ID yet. Use your phone to scan one now.';
         } else if (!eligible) {
-            hint.innerText = 'Your Wallet ID is expired or is not eligible for an 18+ request. Use Scan / Refresh ID from the Profile menu.';
+            hint.innerText = 'Your saved age check can\'t be used here. It may have expired. Tap your profile picture, then Scan my ID again.';
         } else if (!hasPasskey) {
-            hint.innerText = 'Save a passkey from the Profile menu to verify from your Wallet.';
+            hint.innerText = 'To use your Wallet, first save a passkey: tap your profile picture, then Save a passkey.';
         } else {
-            hint.innerText = 'Your ID image and personal details are never shared with the requesting site.';
+            hint.innerText = 'The website never sees your ID photo or personal details.';
         }
     }
     updateProfile({
@@ -571,10 +617,10 @@ async function initBlindPassSession() {
 
     if (!sessionId) {
         if (isPhoneFlow && phoneStatus) {
-            phoneStatus.innerText = 'This phone link is incomplete. Return to the requesting site and scan its QR code again.';
+            phoneStatus.innerText = 'This link is incomplete. Go back to the website and scan its QR code again.';
             return;
         }
-        if (sessionBanner) sessionBanner.innerText = 'Manage your private BlindPass age-verification Wallet.';
+        if (sessionBanner) sessionBanner.innerText = 'Your saved age check, ready to use.';
         await loadAccountDashboard();
         return;
     }
@@ -585,7 +631,7 @@ async function initBlindPassSession() {
     try {
         const res = await fetch(`/api/session/${encodeURIComponent(sessionId)}`, { cache: 'no-store' });
         if (!res.ok) {
-            const message = 'This verification link is invalid or expired. Return to the requesting site and start again.';
+            const message = 'This link has expired or doesn\'t work. Go back to the website you came from and start again.';
             if (isPhoneFlow && phoneStatus) phoneStatus.innerText = message;
             else if (sessionBanner) sessionBanner.innerText = message;
             return;
@@ -607,23 +653,23 @@ async function initBlindPassSession() {
                     { cache: 'no-store' }
                 );
                 if (!refreshedSession.ok) {
-                    throw new Error(`Could not load claimed session (${refreshedSession.status}).`);
+                    throw new Error('Could not load the request.');
                 }
                 session = await refreshedSession.json();
             } else if (claimResponse.status !== 401) {
-                throw new Error(`Could not claim verification session (${claimResponse.status}).`);
+                throw new Error('Could not open the request.');
             }
         }
         currentSession = session;
-        verifierName = session.verifierName || session.verifier || 'Verifier';
+        verifierName = session.verifierName || session.verifier || 'this website';
 
         if (isPhoneFlow) {
             if (!session.loggedIn) {
-                if (phoneStatus) phoneStatus.innerText = 'Return to your computer, sign in, then scan the new QR code.';
+                if (phoneStatus) phoneStatus.innerText = 'Go back to your computer, sign in, then scan the new QR code.';
                 return;
             }
             if (phoneAccount) {
-                phoneAccount.innerText = `Requested by ${verifierName || 'Verifier'} · signed in with ${session.provider.toUpperCase()}`;
+                phoneAccount.innerText = `Requested by ${verifierName || 'this website'} · signed in with ${providerLabel(session.provider)}`;
             }
             if (session.cancelled) {
                 redirectFromCancelledSession(session);
@@ -636,13 +682,13 @@ async function initBlindPassSession() {
             }
             if (session.appOrigin !== window.location.origin || !session.phoneReady) {
                 if (phoneStatus) {
-                    phoneStatus.innerText = 'Open this link from the configured HTTPS site to use the phone camera.';
+                    phoneStatus.innerText = 'The camera can\'t be used from this link. Scan the QR code on your computer screen to open the right page.';
                 }
                 return;
             }
             phoneControls?.classList.remove('hidden');
             if (phoneStatus) {
-                phoneStatus.innerText = "Your ID image stays on this device. Select Open camera when you're ready.";
+                phoneStatus.innerText = "Your ID photo stays on this phone. Tap Open camera when you're ready.";
                 phoneStatus.classList.add('status-text');
             }
             updateProfile({
@@ -658,7 +704,7 @@ async function initBlindPassSession() {
         }
 
         if (sessionBanner) {
-            sessionBanner.innerText = `Requested by: ${verifierName}`;
+            sessionBanner.innerText = `${verifierName} wants to check that you're 18 or over.`;
         }
 
         if (getEntryRoute(session) === 'wallet') {
@@ -672,7 +718,7 @@ async function initBlindPassSession() {
             }
             showWalletRequest(session);
             if (loggedInUser) {
-                loggedInUser.innerText = `Signed in with ${session.provider.toUpperCase()}`;
+                loggedInUser.innerText = `Signed in with ${providerLabel(session.provider)}`;
             }
         } else {
             loginCard?.classList.remove('hidden');
@@ -683,7 +729,7 @@ async function initBlindPassSession() {
         }
     } catch (err) {
         console.error('Session load error:', err);
-        const message = 'Could not load this verification session. Check your connection and try again.';
+        const message = 'We couldn\'t load this page. Check your internet connection and try again.';
         if (isPhoneFlow && phoneStatus) phoneStatus.innerText = message;
         else if (sessionBanner) sessionBanner.innerText = message;
     }
@@ -739,10 +785,10 @@ async function showDesktopCompletion(session) {
     }
     if (desktopResult) {
         desktopResult.innerText = returnTokenError
-            ? 'ID verified, but a secure verifier result could not be prepared.'
+            ? 'Your ID was checked, but we couldn\'t send the result to the website. Please start again from the website.'
             : session.isOver18
-                ? 'ID Verified (18+).'
-                : 'ID Verified — Under 18.';
+                ? 'You\'re verified as 18 or over.'
+                : 'Your ID was checked. You don\'t meet this website\'s 18+ requirement.';
     }
     if (desktopReturnBtn) {
         desktopReturnBtn.href = target?.toString() || '#';
@@ -779,7 +825,7 @@ async function getRequesterReturnUrl(session) {
     );
     const result = await response.json();
     if (!response.ok) {
-        throw new Error(result.error || 'Could not prepare a secure verifier result.');
+        throw new Error(result.error || 'Could not prepare the result for the website.');
     }
     return buildVerificationReturnUrl(
         session.returnTo,
@@ -795,9 +841,11 @@ function showPhoneCompletion(isAdult = true) {
     document.getElementById('phoneControls')?.classList.add('hidden');
     const title = document.getElementById('phoneDoneTitle');
     const result = document.getElementById('phoneResult');
-    if (title) title.innerText = isAdult ? 'ID Verified (18+)' : 'ID Verified — Under 18';
+    if (title) title.innerText = isAdult ? 'You\'re verified as 18 or over' : 'Age check complete';
     if (result) {
-        result.innerText = `Your age verification for ${verifierName || 'Verifier'} is complete. You can now return to your PC.`;
+        result.innerText = isAdult
+            ? `All done for ${verifierName || 'this website'}. You can go back to your computer now.`
+            : `Your ID was checked. You don't meet the 18+ requirement for ${verifierName || 'this website'}. You can go back to your computer now.`;
     }
     document.getElementById('phoneDone')?.classList.remove('hidden');
     document.getElementById('mrzDebugPanel')?.classList.add('hidden');
@@ -822,7 +870,7 @@ async function pollDesktopVerification() {
             return;
         }
         if (!res.ok) {
-            throw new Error(`Session status request failed (${res.status})`);
+            throw new Error(`Status check failed (${res.status})`);
         }
 
         const session = await res.json();
@@ -838,7 +886,7 @@ async function pollDesktopVerification() {
     } catch (err) {
         console.error('Verification status check failed:', err);
         const desktopStatus = document.getElementById('desktopStatus');
-        if (desktopStatus) desktopStatus.innerText = 'Connection interrupted. Checking again...';
+        if (desktopStatus) desktopStatus.innerText = 'Connection lost. Trying again...';
     } finally {
         if (!desktopPollingStopped && !desktopCompletionShown) {
             desktopPollTimeout = window.setTimeout(pollDesktopVerification, 2000);
@@ -852,8 +900,16 @@ async function pollPhoneSession() {
         const response = await fetch(`/api/session/${encodeURIComponent(sessionId)}`, {
             cache: 'no-store',
         });
-        if (response.status === 404) return;
-        if (!response.ok) throw new Error(`Phone session status request failed (${response.status})`);
+        if (response.status === 404) {
+            phonePollingStopped = true;
+            const phoneStatus = document.getElementById('status');
+            if (phoneStatus) {
+                phoneStatus.classList.remove('hidden');
+                phoneStatus.innerText = 'This link has expired. Go back to the website on your computer and start again.';
+            }
+            return;
+        }
+        if (!response.ok) throw new Error(`Status check failed (${response.status})`);
         const session = await response.json();
         currentSession = session;
         if (getSessionTransition(session) === 'cancelled') {
@@ -894,7 +950,7 @@ async function cancelDesktopVerification(button = document.getElementById('cance
         cancelButton.disabled = true;
         cancelButton.innerText = 'Cancelling...';
     }
-    if (desktopStatus) desktopStatus.innerText = 'Cancelling verification...';
+    if (desktopStatus) desktopStatus.innerText = 'Cancelling...';
 
     try {
         const response = await fetch(
@@ -902,7 +958,7 @@ async function cancelDesktopVerification(button = document.getElementById('cance
             { method: 'POST' }
         );
         if (!response.ok) {
-            let errorMessage = `Could not cancel verification (${response.status}).`;
+            let errorMessage = `Could not cancel (${response.status}).`;
             try {
                 const result = await response.json();
                 if (result.error) errorMessage = result.error;
@@ -919,8 +975,7 @@ async function cancelDesktopVerification(button = document.getElementById('cance
         });
     } catch (error) {
         console.error('Could not cancel verification:', error);
-        const message = error instanceof Error ? error.message : 'Unexpected cancellation error.';
-        if (desktopStatus) desktopStatus.innerText = message;
+        if (desktopStatus) desktopStatus.innerText = friendlyError(error, "We couldn't cancel. Please try again.");
     } finally {
         if (!desktopPollingStopped && cancelButton) {
             cancelButton.disabled = false;
@@ -951,17 +1006,17 @@ async function saveProfilePasskey(button) {
             if (walletButton) walletButton.disabled = !canUseWallet;
             const hint = document.getElementById('walletVerifyHint');
             if (hint && canUseWallet) {
-                hint.innerText = 'Your ID image and personal details are never shared with the requesting site.';
+                hint.innerText = 'The website never sees your ID photo or personal details.';
             }
         } else {
             await loadAccountDashboard();
         }
     } catch (error) {
         console.error('Could not save passkey:', error);
-        const message = error instanceof Error ? error.message : 'Could not save your passkey.';
-        if (messageElement) messageElement.innerText = `Could not save passkey: ${message}`;
+        const message = friendlyError(error, "We couldn't save your passkey. Please try again.");
+        if (messageElement) messageElement.innerText = message;
         if (button.id === 'profilePasskeyBtn') {
-            button.innerText = `Could not save passkey: ${message}`;
+            button.innerText = 'Try saving a passkey again';
         }
     }
 }
@@ -978,7 +1033,7 @@ async function signOut() {
         if (button) button.disabled = false;
         const feedback = document.getElementById('profileFeedback');
         if (feedback) {
-            feedback.innerText = error instanceof Error ? error.message : 'Could not sign out.';
+            feedback.innerText = friendlyError(error, "We couldn't sign you out. Please try again.");
         }
     }
 }
@@ -996,7 +1051,7 @@ async function openIdCamera() {
     if (!countryCode) {
         statusDiv.classList.remove('hidden');
         captureMessage.classList.add('hidden');
-        statusDiv.innerText = 'Select the document type and issuing country before opening the camera.';
+        statusDiv.innerText = 'First choose the country that issued your ID, then tap Open camera.';
         return;
     }
     clearMrzDebugOutput();
@@ -1011,10 +1066,10 @@ async function openIdCamera() {
         statusDiv.classList.remove('status-text');
         verifyBtn.classList.add('hidden');
         if (isRetrying) clearCapturedImage();
-        if (isRetrying) openCamBtn.innerText = 'Retry';
-        statusDiv.innerText = 'Opening camera...';
+        if (isRetrying) openCamBtn.innerText = 'Retake photo';
+        statusDiv.innerText = 'Opening your camera...';
         if (!navigator.mediaDevices?.getUserMedia) {
-            throw new Error('Camera access requires HTTPS on your phone');
+            throw new Error('insecure-context');
         }
         cameraStream = await navigator.mediaDevices.getUserMedia({
             video: {
@@ -1028,14 +1083,20 @@ async function openIdCamera() {
         viewfinder.classList.remove('hidden');
         document.body.classList.add('camera-active');
         snapBtn.classList.remove('hidden');
-        statusDiv.innerText = 'Camera ready. Center your ID and take a photo.';
+        statusDiv.innerText = 'Camera ready. Fit your ID inside the box and tap the button to take a photo.';
     } catch (err) {
         const cameraError = err instanceof Error ? err : new Error('Unexpected camera error.');
         if (cameraError.name === 'NotAllowedError' || cameraError.name === 'PermissionDeniedError') {
-            statusDiv.innerText = 'Camera access was denied. Allow camera access for this site in your browser settings, then tap Open camera.';
+            statusDiv.innerText = 'BlindPass needs your camera to scan your ID. Allow camera access in your browser settings, then tap Open camera again.';
             statusDiv.classList.add('status-text');
         } else {
-            statusDiv.innerText = `Camera unavailable: ${cameraError.message}. Open this link on your phone over HTTPS.`;
+            statusDiv.innerText = cameraError.message === 'insecure-context'
+                ? 'The camera can\'t be used from this link. Scan the QR code on your computer screen to open the right page.'
+                : cameraError.name === 'NotFoundError' || cameraError.name === 'OverconstrainedError'
+                    ? 'We couldn\'t find a camera on this device. Try a phone with a rear camera.'
+                    : cameraError.name === 'NotReadableError'
+                        ? 'Your camera is being used by another app. Close it, then tap Open camera again.'
+                        : 'We couldn\'t start your camera. Close other apps using it, then tap Open camera again.';
         }
     }
 }
@@ -1050,7 +1111,7 @@ function captureIdPhoto() {
     const captureMessage = document.getElementById('captureMessage');
 
     if (!video || !video.videoWidth) {
-        statusDiv.innerText = 'Wait for the camera preview, then take the photo again.';
+        statusDiv.innerText = 'The camera is still starting. Wait a moment, then try again.';
         return;
     }
 
@@ -1058,7 +1119,7 @@ function captureIdPhoto() {
     canvas.height = video.videoHeight;
     const context = canvas.getContext('2d');
     if (!context) {
-        statusDiv.innerText = 'Could not capture the camera image. Please try again.';
+        statusDiv.innerText = 'The photo didn\'t work. Please try again.';
         return;
     }
     capturedViewfinderCrop = guide
@@ -1073,19 +1134,19 @@ function captureIdPhoto() {
 
     canvas.toBlob((blob) => {
         if (!blob) {
-            statusDiv.innerText = 'Could not capture the camera image. Please try again.';
+            statusDiv.innerText = 'The photo didn\'t work. Please try again.';
             return;
         }
         capturedBlob = blob;
         if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
         preview.src = URL.createObjectURL(blob);
         preview.classList.remove('hidden');
-        captureMessage.innerText = 'Photo captured on this device. Select Verify ID to continue.';
+        captureMessage.innerText = 'Photo taken. It stays on this phone. Tap Check my ID to continue, or Retake photo if it looks blurry.';
         captureMessage.classList.remove('hidden');
         setDocumentOptionsDisabled(true);
         statusDiv.classList.add('hidden');
         document.getElementById('verifyBtn').classList.remove('hidden');
-        document.getElementById('openCamBtn').innerText = 'Retry';
+        document.getElementById('openCamBtn').innerText = 'Retake photo';
     }, 'image/jpeg', 0.92);
 
     stopCamera();
@@ -1112,7 +1173,7 @@ function stopCamera() {
 
 function closeIdCamera() {
     stopCamera();
-    document.getElementById('status').innerText = 'Camera is off. Allow access if prompted, then select Open camera to continue.';
+    document.getElementById('status').innerText = 'Camera closed. Tap Open camera when you\'re ready.';
 }
 
 function clearCapturedImage() {
@@ -1184,7 +1245,7 @@ async function createDocumentMrzCrop(blob, documentType, viewfinderCrop) {
 
 async function recognizeMrzDocument(blob, statusDiv, documentType, countryCode, viewfinderCrop) {
     const tesseract = await getTesseract();
-    let progressLabel = 'Reading the MRZ';
+    let progressLabel = 'Reading your ID';
     const worker = await tesseract.createWorker('eng', 1, {
         workerPath: '/vendor/tesseract/worker.min.js',
         corePath: '/vendor/tesseract-core',
@@ -1221,8 +1282,8 @@ async function recognizeMrzDocument(blob, statusDiv, documentType, countryCode, 
             errors.push(result.error);
         }
 
-        progressLabel = 'Checking the full photo for MRZ lines';
-        statusDiv.innerText = 'Checking the full photo for MRZ lines...';
+        progressLabel = 'Looking at the whole photo';
+        statusDiv.innerText = 'Looking at the whole photo...';
         await worker.setParameters({
             tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<',
             tessedit_pageseg_mode: 3,
@@ -1240,6 +1301,7 @@ async function recognizeMrzDocument(blob, statusDiv, documentType, countryCode, 
 
         for (const error of [
             'invalid-check-digit',
+            'invalid-document-number',
             'country-mismatch',
             'expired',
             'invalid-date',
@@ -1258,15 +1320,17 @@ async function recognizeMrzDocument(blob, statusDiv, documentType, countryCode, 
 }
 
 function getMrzFailureMessage(error, documentType) {
-    if (error === 'country-mismatch') return 'The MRZ issuing country does not match the selected country.';
-    if (error === 'invalid-document-number') return 'The MRZ document number could not be verified. Retake the photo with the full MRZ in focus.';
-    if (error === 'invalid-check-digit') return 'The MRZ check digits could not be verified. Retake the photo or use another document.';
-    if (error === 'expired') return 'This document appears to be expired. Use a valid, unexpired document.';
-    if (error === 'invalid-date') return 'The dates in the MRZ could not be verified. Retake the photo.';
-    if (error === 'invalid-document-type') return 'The MRZ does not match the selected document type. Check the selection and retake the photo.';
-    if (error === 'invalid-selection') return 'Select the document type and issuing country before continuing.';
-    const framing = documentType === 'id-card' ? 'all three MRZ lines on the back of the card' : 'both MRZ lines';
-    return `Could not read ${framing}. Retake the photo with every line sharp and fully in frame.`;
+    const lines = documentType === 'id-card'
+        ? 'the three lines of <<< characters on the back of your card'
+        : 'the two lines of <<< characters at the bottom of the photo page';
+    if (error === 'country-mismatch') return 'This ID seems to be from a different country than the one you chose. Check the country and try again.';
+    if (error === 'invalid-document-number') return `We couldn't read your ID number clearly. Retake the photo, keeping ${lines} sharp and inside the box.`;
+    if (error === 'invalid-check-digit') return 'Almost there. A few characters weren\'t clear, often because of glare or blur. Tilt your ID away from the light, hold steady and retake the photo.';
+    if (error === 'expired') return 'This ID seems to have expired. Please use an ID that is still valid.';
+    if (error === 'invalid-date') return 'We couldn\'t read the dates on your ID clearly. Retake the photo in better light.';
+    if (error === 'invalid-document-type') return 'This doesn\'t look like the type of ID you chose. Check whether you picked Passport or ID card, then retake the photo.';
+    if (error === 'invalid-selection') return 'First choose your type of ID and the country that issued it.';
+    return `We couldn't find ${lines}. Make sure they are inside the box, in focus and not covered by your fingers, then retake the photo.`;
 }
 
 async function runBlindPassVerification() {
@@ -1281,7 +1345,7 @@ async function runBlindPassVerification() {
     statusDiv.classList.remove('hidden');
     if (!isPhoneFlow && !isWalletScanMode) return;
     if (!capturedBlob) {
-        statusDiv.innerText = 'Open the camera and take a photo before continuing.';
+        statusDiv.innerText = 'Take a photo of your ID first.';
         return;
     }
 
@@ -1293,7 +1357,7 @@ async function runBlindPassVerification() {
     }
 
     verifyBtn.disabled = true;
-    statusDiv.innerText = 'Preparing to verify the document MRZ...';
+    statusDiv.innerText = 'Getting ready to read your ID...';
 
     try {
         const mrzResult = await recognizeMrzDocument(
@@ -1331,7 +1395,7 @@ async function runBlindPassVerification() {
         };
         verifyBtn.classList.add('hidden');
         if (isWalletScanMode) {
-            statusDiv.innerText = 'Saving your non-PII age-verification badge...';
+            statusDiv.innerText = 'Saving your age check (no personal details are saved)...';
             await saveWalletBadge(pendingPhoneOutcome);
             pendingPhoneOutcome = null;
             document.getElementById('phoneCard')?.classList.add('hidden');
@@ -1341,14 +1405,13 @@ async function runBlindPassVerification() {
             return;
         }
         if (confirmButton) {
-            confirmButton.innerText = 'Complete verification';
+            confirmButton.innerText = 'Finish';
             confirmButton.classList.remove('hidden');
         }
-        statusDiv.innerText = 'ID checks passed. Continue to complete verification with your passkey.';
+        statusDiv.innerText = 'Your ID looks good. Tap Finish and confirm with your face, fingerprint or phone PIN.';
     } catch (error) {
         console.error('Verification error:', error);
-        const message = error instanceof Error ? error.message : 'Unexpected processing error.';
-        statusDiv.innerText = `Verification failed: ${message}`;
+        statusDiv.innerText = friendlyError(error, "Something went wrong while checking your ID. Tap Retake photo to try again.");
     } finally {
         clearCapturedImage();
         verifyBtn.disabled = false;
@@ -1394,6 +1457,8 @@ window.addEventListener('DOMContentLoaded', () => {
         profileAvatarBtn.addEventListener('click', () => showProfilePopover());
     }
     if (profileScanBtn) profileScanBtn.addEventListener('click', startWalletScan);
+    const accountScanBtn = document.getElementById('accountScanBtn');
+    if (accountScanBtn) accountScanBtn.addEventListener('click', startWalletScan);
     if (profilePasskeyBtn) {
         profilePasskeyBtn.addEventListener('click', () => saveProfilePasskey(profilePasskeyBtn));
     }

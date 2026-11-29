@@ -698,7 +698,7 @@ app.get('/start', (req, res) => {
         (typeof requestedState !== 'string' ||
             !/^[A-Za-z0-9_-]{16,128}$/.test(requestedState))
     ) {
-        return res.status(400).send('Invalid verifier state.');
+        return res.status(400).send('Something went wrong with this link. Go back to the website and start again.');
     }
     let session;
     try {
@@ -712,7 +712,7 @@ app.get('/start', (req, res) => {
             'Could not create verification session:',
             error instanceof Error ? error.message : 'unknown error'
         );
-        return res.status(503).send('Too many active verification sessions. Try again shortly.');
+        return res.status(503).send('BlindPass is busy right now. Please try again in a few minutes.');
     }
     res.set('Cache-Control', 'no-store');
     res.redirect(302, `/?session=${encodeURIComponent(session.sessionId)}`);
@@ -1739,7 +1739,7 @@ app.get('/auth/callback', async (req, res) => {
         clearOAuthStateCookie(configuredOrigin.protocol === 'https:')
     );
     if (req.query.error) {
-        return res.status(400).send('OAuth sign-in was not completed. Return to BlindPass and try again.');
+        return res.status(400).send('Sign-in didn\'t finish. Go back to BlindPass and try again.');
     }
 
     const state = String(req.query.state || '');
@@ -1751,15 +1751,15 @@ app.get('/auth/callback', async (req, res) => {
         authState.expiresAt <= Date.now() ||
         !isSafeEqual(state, cookieState)
     ) {
-        return res.status(400).send('The sign-in request expired. Return to BlindPass and try again.');
+        return res.status(400).send('Sign-in couldn\'t be completed. Open BlindPass again in a new tab and tap Continue with Google or Microsoft. Use the same web address each time, and don\'t refresh this page.');
     }
 
     const session = authState.sessionId ? getSession(authState.sessionId) : null;
     if (authState.sessionId && !session) {
-        return res.status(410).send('This verification session has expired. Start again from the requesting site.');
+        return res.status(410).send('This link has expired. Go back to the website you came from and start again.');
     }
     if (session?.cancelled) {
-        return res.status(410).send('This verification session was cancelled.');
+        return res.status(410).send('This age check was cancelled.');
     }
 
     try {
@@ -1769,7 +1769,7 @@ app.get('/auth/callback', async (req, res) => {
             const code = String(req.query.code);
             if (authState.provider === 'google') {
                 if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_SECRET) {
-                    return res.status(503).send('Google sign-in is not configured on this server.');
+                    return res.status(503).send('Sign-in with Google isn\'t available right now. Try another way to sign in.');
                 }
                 subject = await exchangeGoogleCode(
                     code,
@@ -1778,7 +1778,7 @@ app.get('/auth/callback', async (req, res) => {
                 );
             } else {
                 if (!MICROSOFT_CLIENT_ID || !MICROSOFT_CLIENT_SECRET) {
-                    return res.status(503).send('Microsoft sign-in is not configured on this server.');
+                    return res.status(503).send('Sign-in with Microsoft isn\'t available right now. Try another way to sign in.');
                 }
                 subject = await exchangeMicrosoftCode(
                     code,
@@ -1789,12 +1789,12 @@ app.get('/auth/callback', async (req, res) => {
         } else if (req.query.demo === '1' && process.env.NODE_ENV !== 'production') {
             subject = `blindpass-local-demo:${authState.provider}`;
         } else {
-            return res.status(400).send('OAuth sign-in did not return an authorization code.');
+            return res.status(400).send('Sign-in didn\'t finish. Go back to BlindPass and try again.');
         }
 
         const supabase = getSupabaseAdmin();
         if (!supabase) {
-            return res.status(503).send('BlindPass account storage is not configured on this server.');
+            return res.status(503).send('BlindPass isn\'t available right now. Please try again later.');
         }
         const userId = await resolveOAuthUser(
             supabase,
@@ -1803,7 +1803,7 @@ app.get('/auth/callback', async (req, res) => {
             OAUTH_SUBJECT_PEPPER
         );
         if (session?.userId && session.userId !== userId) {
-            return res.status(409).send('This verification session is already connected to another account.');
+            return res.status(409).send('This age check was started with a different account. Sign in with that account, or start again from the website.');
         }
         if (session) {
             session.loggedIn = true;
@@ -1820,29 +1820,29 @@ app.get('/auth/callback', async (req, res) => {
             'OAuth account sign-in failed:',
             error instanceof Error ? error.message : 'unknown error'
         );
-        return res.status(502).send('Could not complete account sign-in. Return to BlindPass and try again.');
+        return res.status(502).send('Sign-in didn\'t work. Go back to BlindPass and try again.');
     }
 });
 
 app.get('/auth/:provider', (req, res) => {
     const provider = req.params.provider;
     if (!['google', 'microsoft'].includes(provider)) {
-        return res.status(404).send('Sign-in provider not found.');
+        return res.status(404).send('That sign-in option isn\'t available.');
     }
     const rawSessionId = String(req.query.session || '');
     const session = rawSessionId ? getSession(rawSessionId) : null;
     if (rawSessionId && !session) {
-        return res.status(404).send('Verification session not found or expired. Start again from the requesting site.');
+        return res.status(404).send('This link has expired. Go back to the website you came from and start again.');
     }
     if (session?.cancelled || session?.verified) {
-        return res.status(409).send('This verification session is no longer available.');
+        return res.status(409).send('This age check is no longer available. Go back to the website and start again.');
     }
 
     for (const [oldState, record] of OAUTH_STATES) {
         if (record.expiresAt <= Date.now()) OAUTH_STATES.delete(oldState);
     }
     if (OAUTH_STATES.size >= MAX_OAUTH_STATES) {
-        return res.status(503).send('Too many active sign-in requests. Try again shortly.');
+        return res.status(503).send('BlindPass is busy right now. Please try again in a few minutes.');
     }
     const state = randomBytes(32).toString('base64url');
     const codeVerifier = randomBytes(32).toString('base64url');
@@ -1895,7 +1895,7 @@ app.get('/auth/:provider', (req, res) => {
 
     if (process.env.NODE_ENV === 'production') {
         OAUTH_STATES.delete(state);
-        return res.status(503).send(`${provider} sign-in is not configured on this server.`);
+        return res.status(503).send(`Sign-in with ${provider} isn't available right now. Try another way to sign in.`);
     }
     res.append(
         'Set-Cookie',
@@ -1905,7 +1905,7 @@ app.get('/auth/:provider', (req, res) => {
 });
 
 app.use((req, res) => {
-    res.status(404).send('Not found');
+    res.status(404).send('Page not found.');
 });
 
 app.listen(PORT, () => {

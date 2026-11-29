@@ -1,0 +1,59 @@
+image 0001: parsed=false mrz=false latency=1055.1ms
+image 0002: parsed=false mrz=false latency=1180.6ms
+image 0003: parsed=false mrz=false latency=1401.3ms
+image 0004: parsed=false mrz=false latency=899.2ms
+image 0005: parsed=false mrz=false latency=893.3ms
+image 0006: parsed=false mrz=false latency=8979.5ms
+image 0007: parsed=false mrz=false latency=11297.4ms
+image 0008: parsed=false mrz=false latency=8095.1ms
+image 0009: parsed=false mrz=false latency=10989.3ms
+image 0010: parsed=false mrz=false latency=11558.0ms
+image 0011: parsed=false mrz=false latency=1242.6ms
+image 0012: parsed=false mrz=false latency=970.7ms
+image 0013: parsed=false mrz=false latency=880.2ms
+image 0014: parsed=false mrz=false latency=2033.8ms
+image 0015: parsed=false mrz=false latency=2694.0ms
+image 0016: parsed=false mrz=false latency=2267.7ms
+image 0017: parsed=false mrz=false latency=1482.9ms
+image 0018: parsed=false mrz=false latency=1805.5ms
+image 0019: parsed=false mrz=false latency=1315.2ms
+image 0020: parsed=false mrz=false latency=2576.4ms
+image 0021: parsed=false mrz=false latency=1184.4ms
+image 0022: parsed=false mrz=false latency=1191.5ms
+image 0023: parsed=false mrz=false latency=720.4ms
+image 0024: parsed=false mrz=false latency=739.5ms
+image 0025: parsed=false mrz=false latency=802.5ms
+image 0026: parsed=false mrz=false latency=7426.1ms
+image 0027: parsed=false mrz=false latency=6819.4ms
+image 0028: parsed=false mrz=false latency=11625.1ms
+image 0029: parsed=false mrz=false latency=9033.4ms
+image 0030: parsed=false mrz=false latency=9462.1ms
+image 0031: parsed=false mrz=true latency=1681.0ms
+image 0032: parsed=false mrz=true latency=2405.7ms
+image 0033: parsed=false mrz=true latency=1852.5ms
+image 0034: parsed=true mrz=true latency=1807.0ms
+image 0035: parsed=false mrz=true latency=1949.3ms
+image 0036: parsed=false mrz=false latency=652.6ms
+image 0037: parsed=false mrz=false latency=934.8ms
+image 0038: parsed=false mrz=false latency=978.8ms
+image 0039: parsed=false mrz=false latency=1591.8ms
+image 0040: parsed=false mrz=false latency=6106.1ms
+image 0041: parsed=false mrz=false latency=886.6ms
+image 0042: parsed=false mrz=false latency=554.3ms
+image 0043: parsed=false mrz=false latency=1235.5ms
+image 0044: parsed=false mrz=false latency=928.0ms
+image 0045: parsed=false mrz=false latency=652.0ms
+image 0046: parsed=false mrz=false latency=2106.1ms
+image 0047: parsed=false mrz=false latency=1137.0ms
+image 0048: parsed=false mrz=false latency=2454.0ms
+image 0049: parsed=false mrz=false latency=691.5ms
+image 0050: parsed=false mrz=false latency=3059.8ms
+
+MIDV-2020 benchmark summary (no OCR text or filenames emitted)
+Images: 50
+MRZ detection rate: 10.0% (5/50)
+Document/MRZ parse rate: 2.0% (1/50)
+Check-digit pass rate: 100.0% (5/5 MRZ detections)
+Average latency: 3125.7ms
+Total latency: 156286.5ms
+Likely OCR character confusions in MRZ fields: {"S/5":5,"B/8":1,"O/0":9,"I/1":1}
