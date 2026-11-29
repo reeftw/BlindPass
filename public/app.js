@@ -177,11 +177,15 @@ async function approveWalletForSession(qrToken) {
 function renderWallet(wallet, badgeElement, detailsElement) {
     if (!badgeElement || !detailsElement) return;
     if (!wallet?.verified) {
+        badgeElement.dataset.state = 'none';
         badgeElement.innerText = 'You haven\'t scanned an ID yet.';
         detailsElement.innerText = 'Scan your passport or ID card once to save your age check.';
         return;
     }
 
+    badgeElement.dataset.state = wallet.isAdult && wallet.isCurrent
+        ? 'verified'
+        : wallet.isAdult ? 'expired' : 'under-18';
     if (wallet.isAdult && wallet.isCurrent) {
         badgeElement.innerText = 'Verified as 18 or over';
     } else if (wallet.isAdult) {
