@@ -511,8 +511,8 @@
         .wallet-badge {
             margin: 20px 0 8px;
             padding: 12px 16px;
-            border-left: 3px solid var(--ink);
-            border-radius: 0 var(--radius-control) var(--radius-control) 0;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-control);
             background: var(--raised);
             color: var(--text);
             font-size: 15px;
@@ -520,7 +520,7 @@
         }
 
         .wallet-badge[data-state="verified"] {
-            border-left-color: var(--positive);
+            border-color: var(--positive);
             background: #edf6f0;
             color: var(--positive);
         }
@@ -638,6 +638,50 @@
             color: var(--secondary);
             font-size: 14px;
             line-height: 1.55;
+        }
+
+        .capture-message.is-error,
+        .capture-message.is-success {
+            margin-bottom: 12px;
+            padding: 12px 16px;
+            border: 1px solid;
+            border-radius: var(--radius-control);
+        }
+
+        .capture-message.is-error {
+            border-color: #dc2626;
+            background: #fef2f2;
+            color: #991b1b;
+        }
+
+        .capture-message.is-success {
+            border-color: var(--positive);
+            background: #edf6f0;
+            color: #14532d;
+        }
+
+        /* Open camera is the main action on the phone screen.
+           While Check my ID or Finish is showing, Retake photo steps back to white. */
+        #openCamBtn {
+            border-color: var(--ink);
+            background: var(--ink);
+            color: var(--paper);
+        }
+
+        #openCamBtn:hover {
+            border-color: #3a3a3d;
+            background: #3a3a3d;
+        }
+
+        .action-row:has(~ .verify-button:not(.hidden)) #openCamBtn {
+            border-color: var(--line);
+            background: var(--paper);
+            color: var(--text);
+        }
+
+        .action-row:has(~ .verify-button:not(.hidden)) #openCamBtn:hover {
+            border-color: rgb(28 28 30 / 28%);
+            background: var(--raised);
         }
 
         .capture-message:not(.hidden) + .action-row {
@@ -940,23 +984,56 @@
         .desktop-done {
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 8px;
+            margin-top: 20px;
             padding: 20px;
-            border-left: 3px solid var(--positive);
-            border-radius: 0 var(--radius-control) var(--radius-control) 0;
+            border: 1px solid var(--line);
+            border-radius: var(--radius-control);
+            background: var(--raised);
+            color: var(--secondary);
+        }
+
+        .phone-done[data-state="verified"],
+        .desktop-done[data-state="verified"] {
+            border-color: var(--positive);
             background: #edf6f0;
+        }
+
+        /* Square tick badge, the poster's number badge in green */
+        .phone-done[data-state="verified"]::before,
+        .desktop-done[data-state="verified"]::before {
+            width: 24px;
+            height: 24px;
+            margin-bottom: 4px;
+            border-radius: 2px;
+            background: var(--positive) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8.5 2.5 2.5L12 5.5'/%3E%3C/svg%3E") center / 16px no-repeat;
+            content: "";
         }
 
         .phone-done h2 {
             margin: 0;
+            color: var(--text);
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: 0;
         }
 
         .verification-result {
             margin: 0;
+            color: var(--secondary);
+            font-size: 15px;
+            font-weight: 400;
+            line-height: 1.5;
+        }
+
+        .desktop-done .verification-result {
             color: var(--text);
             font-size: 16px;
-            font-weight: 500;
-            line-height: 1.5;
+            font-weight: 600;
+        }
+
+        .desktop-done .desktop-return-button {
+            margin-top: 8px;
         }
 
         .desktop-return-button {
@@ -1233,6 +1310,7 @@
                             </label>
                             <label for="documentType">Type of ID
                                 <select id="documentType" required>
+                                    <option value="">Choose an ID type</option>
                                     <option value="passport">Passport</option>
                                     <option value="id-card">ID card</option>
                                 </select>

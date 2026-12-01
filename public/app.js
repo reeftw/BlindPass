@@ -260,13 +260,24 @@ async function saveWalletBadge(outcome, qrToken = null) {
     });
 }
 
+// Messages about the scan show under the ID type box: grey for progress, red for a failed scan, green when it worked
+function setScanMessage(text, tone = 'info') {
+    const message = document.getElementById('captureMessage');
+    if (!message) return;
+    message.innerText = text;
+    message.classList.toggle('is-error', tone === 'error');
+    message.classList.toggle('is-success', tone === 'success');
+    message.classList.remove('hidden');
+    document.getElementById('status')?.classList.add('hidden');
+}
+
 async function confirmPhonePasskey() {
     const statusDiv = document.getElementById('status');
     const confirmButton = document.getElementById('confirmPasskeyBtn');
     if (!pendingPhoneOutcome || !statusDiv || !confirmButton) return;
 
     confirmButton.disabled = true;
-    statusDiv.innerText = 'Confirm with your face, fingerprint or phone PIN...';
+    setScanMessage('Confirm with your face, fingerprint or phone PIN...');
     try {
         let challenge;
         try {
@@ -275,14 +286,14 @@ async function confirmPhonePasskey() {
             });
         } catch (error) {
             if (error.code !== 'passkey-not-found') throw error;
-            statusDiv.innerText = 'Save a passkey to finish. You\'ll use your face, fingerprint or phone PIN.';
+            setScanMessage('Save a passkey to finish. You\'ll use your face, fingerprint or phone PIN.');
             await registerPasskey(sessionId);
             accountHasPasskey = true;
             if (currentSession) currentSession.hasPasskey = true;
             document.getElementById('profilePasskeyBtn')?.classList.add('hidden');
             closePasskeyModal(false);
             confirmButton.innerText = 'Finish';
-            statusDiv.innerText = 'Passkey saved. Tap Finish to complete your age check.';
+            setScanMessage('Passkey saved. Tap Finish to complete your age check.', 'success');
             return;
         }
 
@@ -306,7 +317,7 @@ async function confirmPhonePasskey() {
         showPhoneCompletion(result.isAdult);
     } catch (error) {
         console.error('Wallet verification failed:', error);
-        statusDiv.innerText = friendlyError(error, "We couldn't finish your age check. Please try again.");
+        setScanMessage(friendlyError(error, "We couldn't finish your age check. Please try again."), 'error');
     } finally {
         confirmButton.disabled = false;
     }
@@ -787,6 +798,12 @@ async function showDesktopCompletion(session) {
         console.error('Could not prepare verifier return token:', error);
         returnTokenError = true;
     }
+    const desktopDone = document.getElementById('desktopDone');
+    if (desktopDone) {
+        desktopDone.dataset.state = returnTokenError
+            ? 'error'
+            : session.isOver18 ? 'verified' : 'under-18';
+    }
     if (desktopResult) {
         desktopResult.innerText = returnTokenError
             ? 'Your ID was checked, but we couldn\'t send the result to the website. Please start again from the website.'
@@ -845,6 +862,8 @@ function showPhoneCompletion(isAdult = true) {
     document.getElementById('phoneControls')?.classList.add('hidden');
     const title = document.getElementById('phoneDoneTitle');
     const result = document.getElementById('phoneResult');
+    const phoneDone = document.getElementById('phoneDone');
+    if (phoneDone) phoneDone.dataset.state = isAdult ? 'verified' : 'under-18';
     if (title) title.innerText = isAdult ? 'You\'re verified as 18 or over' : 'Age check complete';
     if (result) {
         result.innerText = isAdult
@@ -1051,11 +1070,12 @@ async function openIdCamera() {
     const captureMessage = document.getElementById('captureMessage');
     const verifyBtn = document.getElementById('verifyBtn');
     const countryCode = document.getElementById('documentCountry').value;
+    const selectedDocumentType = document.getElementById('documentType').value;
 
-    if (!countryCode) {
+    if (!countryCode || !selectedDocumentType) {
         statusDiv.classList.remove('hidden');
         captureMessage.classList.add('hidden');
-        statusDiv.innerText = 'First choose the country that issued your ID, then tap Open camera.';
+        statusDiv.innerText = 'First choose the country that issued your ID and your type of ID, then tap Open camera.';
         return;
     }
     clearMrzDebugOutput();
@@ -1145,8 +1165,7 @@ function captureIdPhoto() {
         if (preview.src.startsWith('blob:')) URL.revokeObjectURL(preview.src);
         preview.src = URL.createObjectURL(blob);
         preview.classList.remove('hidden');
-        captureMessage.innerText = 'Photo taken. It stays on this phone. Tap Check my ID to continue, or Retake photo if it looks blurry.';
-        captureMessage.classList.remove('hidden');
+        setScanMessage('Photo taken. It stays on this phone. Tap Check my ID to continue, or Retake photo if it looks blurry.');
         setDocumentOptionsDisabled(true);
         statusDiv.classList.add('hidden');
         document.getElementById('verifyBtn').classList.remove('hidden');
@@ -1355,7 +1374,7 @@ async function runBlindPassVerification() {
 
     const documentType = document.getElementById('documentType').value;
     const countryCode = document.getElementById('documentCountry').value;
-    if (!countryCode) {
+    if (!countryCode || !documentType) {
         statusDiv.innerText = getMrzFailureMessage('invalid-selection', documentType);
         return;
     }
@@ -1374,9 +1393,7 @@ async function runBlindPassVerification() {
         clearCapturedImage();
 
         if (!mrzResult.ok) {
-            captureMessage.innerText = getMrzFailureMessage(mrzResult.error, documentType);
-            captureMessage.classList.remove('hidden');
-            statusDiv.classList.add('hidden');
+            setScanMessage(getMrzFailureMessage(mrzResult.error, documentType), 'error');
             return;
         }
 
@@ -1412,10 +1429,10 @@ async function runBlindPassVerification() {
             confirmButton.innerText = 'Finish';
             confirmButton.classList.remove('hidden');
         }
-        statusDiv.innerText = 'Your ID looks good. Tap Finish and confirm with your face, fingerprint or phone PIN.';
+        setScanMessage('Your ID looks good. Tap Finish and confirm with your face, fingerprint or phone PIN.', 'success');
     } catch (error) {
         console.error('Verification error:', error);
-        statusDiv.innerText = friendlyError(error, "Something went wrong while checking your ID. Tap Retake photo to try again.");
+        setScanMessage(friendlyError(error, "Something went wrong while checking your ID. Tap Retake photo to try again."), 'error');
     } finally {
         clearCapturedImage();
         verifyBtn.disabled = false;
