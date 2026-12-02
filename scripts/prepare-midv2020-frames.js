@@ -4,8 +4,7 @@
 // centred in a 1080x1920 portrait frame. Writes matching annotations so
 // benchmark-app-pipeline.js can run on the output folder unchanged.
 //
-// Usage:
-//   node scripts/prepare-midv2020-frames.js <split-dir> <out-dir> [--types a,b] [--limit N] [--margin 0.02]
+
 // Example:
 //   node scripts/prepare-midv2020-frames.js midv2020/midv2020/scan_upright bench/scan_upright_frames --types aze_passport
 
@@ -55,8 +54,7 @@ async function loadQuads(annotationFile) {
     return quads;
 }
 
-// Rotate the image so the document's top edge (quad point 0 -> 1) is horizontal,
-// and move the quad points to match.
+
 async function straighten(file, quad) {
     const metadata = await sharp(file).metadata();
     const theta = Math.atan2(quad.ys[1] - quad.ys[0], quad.xs[1] - quad.xs[0]);
@@ -64,7 +62,6 @@ async function straighten(file, quad) {
     if (Math.abs(degrees) < 0.3) {
         return { input: file, width: metadata.width, height: metadata.height, xs: quad.xs, ys: quad.ys };
     }
-    // sharp: positive angle = clockwise, so rotate by -degrees to level the top edge
     const { data, info } = await sharp(file)
         .rotate(-degrees, { background: '#ffffff' })
         .toBuffer({ resolveWithObject: true });

@@ -6,8 +6,7 @@
     <meta name="referrer" content="no-referrer" />
     <title>BlindPass – Private Age Verification</title>
     <style>
-        /* BlindPass – styled after the project poster: white paper, orange/blue ink wash,
-           near-black grotesk type, black square number badges, thin ink rules. */
+        
         :root {
             color-scheme: light;
             font-family: "Inter", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
@@ -50,7 +49,7 @@
             line-height: 1.5;
         }
 
-        /* The poster wash: orange-red bleeding from the top left, blue from the right and bottom left */
+        
         body::before {
             position: fixed;
             z-index: -1;
@@ -97,7 +96,7 @@
             align-items: center;
         }
 
-        /* Header: wordmark, then a full-width ink rule like the poster */
+        
         .topbar {
             position: relative;
             justify-content: space-between;
@@ -308,7 +307,7 @@
             line-height: 1.5;
         }
 
-        /* The poster's signature: black square number badges */
+        
         .steps {
             display: grid;
             gap: 12px;
@@ -368,7 +367,6 @@
             box-shadow: var(--shadow);
         }
 
-        /* Card header reads like a poster section: label, then an ink rule */
         .card-heading {
             justify-content: space-between;
             gap: 12px;
@@ -660,8 +658,7 @@
             color: #14532d;
         }
 
-        /* Open camera is the main action on the phone screen.
-           While Check my ID or Finish is showing, Retake photo steps back to white. */
+        
         #openCamBtn {
             border-color: var(--ink);
             background: var(--ink);
@@ -999,7 +996,6 @@
             background: #edf6f0;
         }
 
-        /* Square tick badge, the poster's number badge in green */
         .phone-done[data-state="verified"]::before,
         .desktop-done[data-state="verified"]::before {
             width: 24px;
@@ -1040,7 +1036,6 @@
             width: 100%;
         }
 
-        /* Footer sits under an ink rule, like the poster's reference block */
         footer {
             margin-top: 16px;
             padding: 16px 0 0;

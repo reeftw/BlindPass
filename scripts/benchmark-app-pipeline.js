@@ -1,10 +1,5 @@
 // scripts/benchmark-app-pipeline.js
-// Benchmarks MIDV-2020 images through the same OCR pipeline BlindPass uses in the browser:
-//   1. simulate a phone camera frame (fit within 1920x1080, JPEG quality 0.92)
-//   2. crop the MRZ band from the viewfinder box (doc_quad bounding box stands in for the on-screen guide)
-//   3. upscale to ~3200px wide (1x-3x), greyscale, contrast 1.5
-//   4. Tesseract PSM 6 with MRZ whitelist -> parseMrzText()
-//   5. fallback: whole frame, PSM 3 -> parseMrzText()
+// Benchmarks MIDV-2020 images through the same OCR pipeline BlindPass uses in the browser
 // No OCR text or personal data is printed or saved.
 //
 // Usage:
@@ -87,7 +82,6 @@ async function loadGuideBoxes(annotationFile) {
     return boxes;
 }
 
-// Step 1: what the phone camera would hand to the app
 async function simulateCameraFrame(file, fullRes) {
     const metadata = await sharp(file).metadata();
     const landscape = metadata.width >= metadata.height;
@@ -113,7 +107,6 @@ async function simulateCameraFrame(file, fullRes) {
     };
 }
 
-// The doc_quad bounding box, as a 0-1 fraction of the image (same shape as getCameraGuideCrop() output)
 function guideCropFromBox(box, width, height) {
     if (!box) return null;
     const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -125,7 +118,6 @@ function guideCropFromBox(box, width, height) {
     return { left, top, width: right - left, height: bottom - top };
 }
 
-// Steps 2-3: mirrors createDocumentMrzCrop() in public/app.js
 async function createMrzCrop(frame, width, height, viewfinderCrop, documentType) {
     const region = getMrzCropRegion(viewfinderCrop, documentType);
     if (!region) return null;
@@ -162,7 +154,6 @@ async function recognise(worker, image, pageSegMode) {
     return text;
 }
 
-// Steps 4-5: mirrors recognizeMrzDocument() in public/app.js
 async function runAppPipeline(worker, capture, viewfinderCrop, documentType, countryCode, today) {
     const errors = [];
     const crop = await createMrzCrop(
