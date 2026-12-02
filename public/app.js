@@ -133,7 +133,6 @@ async function passkeyRequest(endpoint, payload) {
     try {
         result = await response.json();
     } catch {
-        // Use the status-based message below when the response isn't JSON.
     }
     if (!response.ok) {
         const error = new Error(
