@@ -1,80 +1,48 @@
 # BlindPass
 
-BlindPass is a privacy-preserving age-verification web app. ID images and MRZ
-text are processed in the browser; the server stores only a non-PII age badge,
-account/passkey data, and hashed one-time verification identifiers.
+BlindPass is a privacy-preserving age-verification prototype. The passport or ID card is read in the browser (MRZ OCR with Tesseract.js), so no identity data or images are sent to the server, and only an over-18 result is stored. It uses Node.js, Express, WebAuthn passkeys and Supabase.
 
-## Live deployment
+## Live demo
 
-The app is deployed at [https://blindpass.onrender.com](https://blindpass.onrender.com).
-The free Render service may spin down while idle, so the first request after a
-quiet period can take a little longer while the service cold-starts.
+The deployed version is at [blindpass.onrender.com](https://blindpass.onrender.com). **For the site to work as expected, open the verifier page: [blindpass.onrender.com/verifier.html](https://blindpass.onrender.com/verifier.html)**, where the flow starts.
 
-## Local setup
+The first load can take about a minute because the Render free tier sleeps after 15 minutes of inactivity. Please test with synthetic documents only (for example MIDV-2020 images), never a real ID.
 
-Use Node.js 22 or newer and npm.
+## Running locally
 
-```powershell
+Requires Node.js 18 or later and npm.
+
+```bash
+git clone https://github.com/reeftw/BlindPass.git
+cd BlindPass
 npm install
-Copy-Item .env.example .env
+cp .env.example .env      # Windows: copy .env.example .env
+npm test
 npm start
 ```
 
-Set `APP_ORIGIN=http://localhost:3000` and `RP_ID=localhost` for local
-development. Apply the SQL files in `supabase/migrations/` to the Supabase
-project before using accounts, passkeys, or Wallet storage. Keep the Supabase
-service-role key and all OAuth client secrets server-side; never put them in
-browser code. Replace the sample `SESSION_SECRET` with a random value of at
-least 32 characters.
+Fill in `.env` with your own values (Supabase URL and service-role key, session secret, and Google/Microsoft OAuth client IDs). The real `.env` files are not in this repository for security reasons; only `.env.example` is. The Supabase tables are created by the SQL files in `supabase/migrations/`, run in filename order.
 
-### Environment variables
+The app then runs at <http://localhost:3000>, and the verifier page is at <http://localhost:3000/verifier.html>.
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `APP_ORIGIN` | Production | Public HTTPS origin; local development defaults to `http://localhost:3000`. |
-| `RP_ID` | Production | WebAuthn relying-party hostname, without scheme or path. |
-| `SESSION_SECRET` | Yes | At least 32 characters; signs account and verifier tokens. |
-| `OAUTH_SUBJECT_PEPPER` | No | Dedicated HMAC key (at least 32 characters) for OAuth subject pseudonymisation; defaults to `SESSION_SECRET`. |
-| `SUPABASE_URL` | With account storage | Supabase project URL. |
-| `SUPABASE_SERVICE_ROLE_KEY` | With account storage | Server-only Supabase service-role key. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional | Enable Google sign-in. |
-| `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET` | Optional | Enable Microsoft sign-in. |
-| `MICROSOFT_TENANT_ID` | No | Microsoft tenant; defaults to `common`. |
-| `ALLOWED_RETURN_ORIGINS` | No | Comma-separated HTTPS partner origins allowed as verifier return destinations. |
-| `PORT` | No | HTTP port; defaults to `3000` and is set by Render. |
+## Testing on a phone with ngrok
 
-Register `${APP_ORIGIN}/auth/callback` with each enabled OAuth provider. OAuth
-callbacks are bound to an HTTP-only state cookie and use PKCE.
-Existing OAuth accounts created with the earlier unkeyed hash are upgraded to
-the keyed HMAC when their owner next signs in.
+Phone cameras and passkeys need HTTPS, so a local server can be exposed with [ngrok](https://ngrok.com). With the server running:
 
-## Tests
-
-```powershell
-npm test
-npm run check
+```bash
+ngrok http 3000
 ```
 
-## MIDV-2020 benchmark
+Set `APP_ORIGIN`, `RP_ID` and `ALLOWED_RETURN_ORIGINS` in `.env` to the https address and hostname ngrok prints, restart `npm start`, and open that address on the phone. ngrok addresses are temporary and change each time, so the ones in the dissertation screenshots will not work.
 
-Extract MIDV-2020 images locally, then point the script at the extracted image
-directory. It recursively processes common image formats, reports anonymized
-per-image latency and aggregate MRZ/parse/check-digit rates, and emits only
-likely OCR confusion counts—not image filenames, OCR text, or extracted PII.
+## Benchmarks
 
-```powershell
-node scripts/benchmark-midv2020.js 'E:\dataset'
-```
+The `bench/` folder holds the OCR benchmark results. `scripts/prepare-midv2020-frames.js` straightens and crops [MIDV-2020](http://l3i-share.univ-lr.fr/MIDV2020/midv2020.html) scans into app-sized frames, and `scripts/benchmark-app-pipeline.js` runs the benchmark on them. The full dataset is not included because of its size.
 
-Alternatively, set `MIDV2020_DIR` to the extracted dataset directory. If the
-repository-root `eng.traineddata` file is present, the benchmark uses it;
-otherwise Tesseract.js downloads its English language model. The browser
-bundle, worker, and WASM core are served locally from `node_modules`.
+## Project layout
 
-## Privacy and security
-
-The browser performs MRZ checks and OCR locally. The server requires a fresh,
-user-verified passkey assertion before saving a Wallet credential. Verifier
-results are HMAC-signed, short-lived, state-bound, and single-use. The
-`verifications` table has RLS enabled and grants access only to the server's
-Supabase `service_role`.
+- `public/` browser code (OCR, MRZ validation, viewfinder cropping, verifier page)
+- `server/` and `server.js` backend (sessions, passkeys, wallet, verification)
+- `supabase/migrations/` database schema
+- `test/` automated tests
+- `render.yaml` Render deployment configuration
